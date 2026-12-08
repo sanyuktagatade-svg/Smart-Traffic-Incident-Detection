@@ -1,0 +1,289 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Smart Traffic System</title>
+    <link rel="stylesheet" href="css/style.css">
+
+    <style>
+        body {
+            background: #f1f5f9;
+        }
+
+        .admin-header {
+            background: #0f172a;
+            color: white;
+            padding: 25px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .admin-header h1 {
+            font-size: 25px;
+        }
+
+        .logout {
+            background: #dc2626;
+            padding: 10px 20px;
+            color: white;
+            text-decoration: none;
+            border-radius: 7px;
+        }
+
+        .admin-container {
+            max-width: 1200px;
+            margin: auto;
+            padding: 25px;
+        }
+
+        .admin-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 35px;
+        }
+
+        .admin-card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,.06);
+        }
+
+        .admin-card h3 {
+            color: #64748b;
+            font-size: 16px;
+        }
+
+        .admin-card p {
+            font-size: 30px;
+            font-weight: bold;
+            margin-top: 10px;
+            color: #2563eb;
+        }
+
+        .admin-table-wrapper {
+            overflow-x: auto;
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+        }
+
+        .admin-table {
+            width: 100%;
+            min-width: 750px;
+            border-collapse: collapse;
+        }
+
+        .admin-table th,
+        .admin-table td {
+            padding: 13px;
+            border-bottom: 1px solid #e2e8f0;
+            text-align: left;
+        }
+
+        .admin-table th {
+            background: #0f172a;
+            color: white;
+        }
+
+        .admin-table select {
+            min-width: 125px;
+        }
+
+        .admin-table button {
+            padding: 8px 12px;
+            font-size: 13px;
+            margin-top: 5px;
+        }
+
+        .empty-message {
+            padding: 25px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+
+<header class="admin-header">
+    <h1>🚦 Traffic Admin Dashboard</h1>
+    <a href="#" class="logout" id="logoutBtn">Logout</a>
+</header>
+
+<div class="admin-container">
+
+    <h2>System Overview</h2>
+
+    <div class="admin-cards">
+
+        <div class="admin-card">
+            <h3>Total Incidents</h3>
+            <p id="totalIncidents">0</p>
+        </div>
+
+        <div class="admin-card">
+            <h3>Accidents</h3>
+            <p id="totalAccidents">0</p>
+        </div>
+
+        <div class="admin-card">
+            <h3>Pending Reports</h3>
+            <p id="pendingReports">0</p>
+        </div>
+
+        <div class="admin-card">
+            <h3>Resolved Reports</h3>
+            <p id="resolvedReports">0</p>
+        </div>
+
+    </div>
+
+    <h2>Incident Monitoring</h2>
+
+    <div class="admin-table-wrapper">
+        <table class="admin-table">
+            <thead>
+                <tr>
+                    <th>Location</th>
+                    <th>Incident</th>
+                    <th>Description</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+
+            <tbody id="adminIncidentTable"></tbody>
+        </table>
+
+        <p id="emptyMessage" class="empty-message">
+            No incident reports available.
+        </p>
+    </div>
+
+</div>
+
+<footer>
+    Smart Traffic & Road Incident Detection System © 2026
+</footer>
+
+<script>
+    // Demo-only role check. Not secure authentication.
+    if (localStorage.getItem("trafficRole") !== "admin") {
+        window.location.replace("login.html");
+    }
+
+    let incidents = JSON.parse(
+        localStorage.getItem("trafficIncidents") || "[]"
+    );
+
+    const table = document.getElementById("adminIncidentTable");
+
+    function refreshAdminDashboard() {
+
+        incidents = JSON.parse(
+            localStorage.getItem("trafficIncidents") || "[]"
+        );
+
+        document.getElementById("totalIncidents").textContent =
+            incidents.length;
+
+        document.getElementById("totalAccidents").textContent =
+            incidents.filter(i => i.type === "Accident").length;
+
+        document.getElementById("pendingReports").textContent =
+            incidents.filter(i => (i.status || "Pending") === "Pending").length;
+
+        document.getElementById("resolvedReports").textContent =
+            incidents.filter(i => i.status === "Resolved").length;
+
+        table.innerHTML = "";
+
+        document.getElementById("emptyMessage").style.display =
+            incidents.length ? "none" : "block";
+
+        incidents.slice().reverse().forEach(incident => {
+
+            const row = document.createElement("tr");
+
+            const values = [
+                incident.location,
+                incident.type,
+                incident.description,
+                incident.severity || "Not specified"
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+
+            const statusCell = document.createElement("td");
+            const statusSelect = document.createElement("select");
+
+            ["Pending", "In Progress", "Resolved"].forEach(status => {
+                const option = document.createElement("option");
+                option.value = status;
+                option.textContent = status;
+                statusSelect.appendChild(option);
+            });
+
+            statusSelect.value = incident.status || "Pending";
+
+            statusSelect.addEventListener("change", function() {
+                incident.status = statusSelect.value;
+                saveIncidents();
+            });
+
+            statusCell.appendChild(statusSelect);
+            row.appendChild(statusCell);
+
+            const actionCell = document.createElement("td");
+            const deleteButton = document.createElement("button");
+
+            deleteButton.textContent = "Delete";
+            deleteButton.style.background = "#dc2626";
+
+            deleteButton.addEventListener("click", function() {
+                if (confirm("Delete this incident report?")) {
+                    incidents = incidents.filter(
+                        item => item.id !== incident.id
+                    );
+                    saveIncidents();
+                }
+            });
+
+            actionCell.appendChild(deleteButton);
+            row.appendChild(actionCell);
+
+            table.appendChild(row);
+        });
+    }
+
+    function saveIncidents() {
+        localStorage.setItem(
+            "trafficIncidents",
+            JSON.stringify(incidents)
+        );
+
+        refreshAdminDashboard();
+    }
+
+    document.getElementById("logoutBtn").addEventListener("click", function(e) {
+        e.preventDefault();
+        localStorage.removeItem("trafficRole");
+        window.location.href = "login.html";
+    });
+
+    refreshAdminDashboard();
+</script>
+
+</body>
+</html>
