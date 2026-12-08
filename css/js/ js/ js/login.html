@@ -1,0 +1,134 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | Smart Traffic System</title>
+    <link rel="stylesheet" href="css/style.css">
+
+    <style>
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #0f172a, #1d4ed8);
+            padding: 20px;
+        }
+
+        .login-box {
+            background: white;
+            padding: 35px;
+            width: 100%;
+            max-width: 420px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,.2);
+        }
+
+        .login-box h2 {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .login-box p {
+            text-align: center;
+            margin-bottom: 25px;
+            color: #64748b;
+        }
+
+        .login-box form {
+            box-shadow: none;
+            padding: 0;
+        }
+
+        .login-box button {
+            margin-top: 5px;
+        }
+
+        .login-message {
+            margin-top: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .back-link {
+            display: block;
+            text-align: center;
+            margin-top: 20px;
+            color: #2563eb;
+            text-decoration: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="login-box">
+    <h2>🚦 Smart Traffic System</h2>
+    <p>Login to access the traffic management platform</p>
+
+    <form id="loginForm">
+
+        <label>Email Address</label>
+        <input type="email" id="email"
+               placeholder="Enter email" required>
+
+        <label>Password</label>
+        <input type="password" id="password"
+               placeholder="Enter password" required>
+
+        <label>Login As</label>
+        <select id="role" required>
+            <option value="user">User</option>
+            <option value="admin">Admin</option>
+        </select>
+
+        <button type="submit">Login</button>
+
+    </form>
+
+    <div id="loginMessage" class="login-message"></div>
+
+    <a href="index.html" class="back-link">Back to Home</a>
+</div>
+
+<script>
+document.getElementById("loginForm").addEventListener("submit", function(e) {
+    e.preventDefault();
+
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    const role = document.getElementById("role").value;
+    const message = document.getElementById("loginMessage");
+
+    // DEMO credentials only. Not secure authentication.
+    const validUser =
+        role === "user" &&
+        email === "user@gmail.com" &&
+        password === "user123";
+
+    const validAdmin =
+        role === "admin" &&
+        email === "admin@gmail.com" &&
+        password === "admin123";
+
+    if (validUser || validAdmin) {
+        localStorage.setItem("trafficRole", role);
+
+        message.style.color = "green";
+        message.textContent = "Login successful!";
+
+        setTimeout(function() {
+            window.location.href =
+                role === "admin" ? "admin.html" : "index.html";
+        }, 700);
+
+    } else {
+        message.style.color = "red";
+        message.textContent = "Invalid email or password!";
+    }
+});
+</script>
+
+</body>
+</html>
