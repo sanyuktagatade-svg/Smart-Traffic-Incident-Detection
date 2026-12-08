@@ -1,14 +1,17 @@
+/* ==========================================
+   SMART TRAFFIC AND ROAD INCIDENT DETECTION
+   KARNATAKA INTERACTIVE TRAFFIC MAP
+========================================== */
 
-// SMART TRAFFIC AND ROAD INCIDENT DETECTION SYSTEM
-// Interactive Karnataka Traffic Map
+let trafficMap = null;
+let selectedIncidentMarker = null;
 
-let auroraMap;
-let selectedMarker = null;
-let trafficMarkers = [];
+window.selectedIncidentCoordinates = null;
 
-const karnatakaCenter = [15.3173, 75.7139];
+// Karnataka map center
+const KARNATAKA_CENTER = [15.3173, 75.7139];
 
-// Demonstration traffic locations
+// Demonstration traffic data
 const trafficLocations = [
     {
         name: "Bengaluru",
@@ -42,171 +45,268 @@ const trafficLocations = [
     }
 ];
 
-// Traffic indicator colors
+/* ==========================================
+   TRAFFIC COLORS
+========================================== */
+
 function getTrafficColor(level) {
-    switch (level) {
-        case "High":
-            return "#e53935";
+    const colors = {
+        High: "#e53935",
+        Moderate: "#ff9800",
+        Low: "#2eaf55"
+    };
 
-        case "Moderate":
-            return "#ff9800";
-
-        case "Low":
-            return "#2eaf55";
-
-        default:
-            return "#1769aa";
-    }
+    return colors[level] || "#1769aa";
 }
 
-// Initialize map
+/* ==========================================
+   CREATE TRAFFIC MARKER ICON
+========================================== */
+
+function createTrafficIcon(level) {
+    return L.divIcon({
+        className: "traffic-marker",
+        html: `
+            <div style="
+                width: 18px;
+                height: 18px;
+                background: ${getTrafficColor(level)};
+                border: 3px solid white;
+                border-radius: 50%;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+            "></div>
+        `,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+    });
+}
+
+/* ==========================================
+   INITIALIZE KARNATAKA MAP
+========================================== */
+
 function initializeTrafficMap() {
 
     const mapElement = document.getElementById("map");
 
     if (!mapElement) {
-        console.error("Map element not found.");
+        console.error("Map container #map not found.");
         return;
     }
 
     if (typeof L === "undefined") {
-        console.error("Leaflet library is not loaded.");
+        console.error("Leaflet library is missing.");
+        mapElement.textContent = "Unable to load map. Please check your internet connection.";
         return;
     }
 
-    if (auroraMap) {
-        auroraMap.remove();
-        auroraMap = null;
+    // Prevent duplicate map initialization
+    if (trafficMap) {
+        trafficMap.remove();
+        trafficMap = null;
     }
 
-    auroraMap = L.map("map").setView(
-        karnatakaCenter,
+    trafficMap = L.map("map").setView(
+        KARNATAKA_CENTER,
         7
     );
 
-    // OpenStreetMap layer
+    // OpenStreetMap tiles
     L.tileLayer(
         "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
         {
             attribution: "&copy; OpenStreetMap contributors",
             maxZoom: 19
         }
-    ).addTo(auroraMap);
+    ).addTo(trafficMap);
 
-    // Add demonstration traffic markers
+    // Add city traffic markers
     addTrafficMarkers();
 
-    // Select location by clicking the map
-    auroraMap.on("click", function (event) {
+    // Map click event
+    trafficMap.on("click", function (event) {
 
         const latitude = event.latlng.lat;
         const longitude = event.latlng.lng;
 
-        const locationName =
-            `Selected Location (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`;
-
-        if (selectedMarker) {
-            auroraMap.removeLayer(selectedMarker);
-        }
-
-        selectedMarker = L.marker([
+        selectIncidentLocation(
             latitude,
-            longitude
-        ]).addTo(auroraMap);
-
-        selectedMarker.bindPopup(
-            `<b>Selected Incident Location</b><br>
-            Latitude: ${latitude.toFixed(5)}<br>
-            Longitude: ${longitude.toFixed(5)}`
-        ).openPopup();
-
-        const locationInput =
-            document.getElementById("location");
-
-        if (locationInput) {
-            locationInput.value = locationName;
-        }
-
-        console.log("Selected coordinates:", {
-            latitude,
-            longitude
-        });
+            longitude,
+            "Selected Map Location"
+        );
     });
 
-    setTimeout(() => {
-        auroraMap.invalidateSize();
+    setTimeout(function () {
+        trafficMap.invalidateSize();
     }, 300);
 
     console.log("Karnataka traffic map initialized.");
 }
 
-// Add traffic markers
+/* ==========================================
+   ADD CITY TRAFFIC MARKERS
+========================================== */
+
 function addTrafficMarkers() {
 
-    trafficLocations.forEach((place) => {
+    trafficLocations.forEach(function (place) {
 
-        const marker = L.circleMarker(
+        const marker = L.marker(
             place.coordinates,
             {
-                radius: 10,
-                fillColor: getTrafficColor(place.level),
-                color: "#ffffff",
-                weight: 2,
-                opacity: 1,
-                fillOpacity: 0.9
+                icon: createTrafficIcon(place.level)
             }
-        ).addTo(auroraMap);
+        ).addTo(trafficMap);
 
         marker.bindPopup(`
-            <div style="min-width:160px">
+            <div style="min-width:180px">
                 <h3>${place.name}</h3>
+
                 <p>
                     Traffic Level:
-                    <b style="color:${getTrafficColor(place.level)}">
+                    <strong style="color:${getTrafficColor(place.level)}">
                         ${place.level}
-                    </b>
+                    </strong>
                 </p>
-                <p>Estimated Vehicles: ${place.vehicles}</p>
-                <p><small>Demonstration data</small></p>
+
+                <p>
+                    Estimated Vehicles: ${place.vehicles}
+                </p>
+
+                <p>
+                    <small>Demonstration data only</small>
+                </p>
+
                 <button
-                    onclick="selectTrafficLocation('${place.name}')">
-                    Select Location
+                    type="button"
+                    class="select-city-button">
+                    Select This City
                 </button>
             </div>
         `);
 
-        trafficMarkers.push(marker);
+        marker.on("popupopen", function (event) {
+
+            const button = event.popup
+                .getElement()
+                .querySelector(".select-city-button");
+
+            if (button) {
+                button.addEventListener("click", function () {
+                    selectTrafficLocation(place.name);
+                });
+            }
+        });
     });
 }
 
-// Select a city from a traffic marker
-function selectTrafficLocation(city) {
+/* ==========================================
+   SELECT A LOCATION ON THE MAP
+========================================== */
 
-    const place = trafficLocations.find(
-        item => item.name === city
-    );
+function selectIncidentLocation(
+    latitude,
+    longitude,
+    locationName
+) {
 
-    if (!place || !auroraMap) return;
+    if (!trafficMap) return;
 
-    auroraMap.setView(place.coordinates, 12);
+    // Save coordinates for app.js
+    window.selectedIncidentCoordinates = {
+        latitude: latitude,
+        longitude: longitude
+    };
 
+    // Remove previous selection marker
+    if (selectedIncidentMarker) {
+        trafficMap.removeLayer(selectedIncidentMarker);
+    }
+
+    // Create new selected location marker
+    selectedIncidentMarker = L.marker([
+        latitude,
+        longitude
+    ]).addTo(trafficMap);
+
+    selectedIncidentMarker.bindPopup(`
+        <b>${locationName}</b>
+        <br>
+        Latitude: ${latitude.toFixed(6)}
+        <br>
+        Longitude: ${longitude.toFixed(6)}
+    `).openPopup();
+
+    // Automatically fill incident form
     const locationInput =
         document.getElementById("location");
 
     if (locationInput) {
-        locationInput.value = place.name;
+        locationInput.value = locationName;
     }
+
+    console.log("Selected incident location:", {
+        location: locationName,
+        latitude: latitude,
+        longitude: longitude
+    });
 }
 
-// Refresh map size
+/* ==========================================
+   SELECT A CITY
+========================================== */
+
+function selectTrafficLocation(cityName) {
+
+    const place = trafficLocations.find(function (item) {
+        return item.name === cityName;
+    });
+
+    if (!place || !trafficMap) return;
+
+    trafficMap.setView(
+        place.coordinates,
+        12
+    );
+
+    selectIncidentLocation(
+        place.coordinates[0],
+        place.coordinates[1],
+        place.name
+    );
+}
+
+/* ==========================================
+   CLEAR SELECTED LOCATION
+========================================== */
+
+function clearSelectedLocation() {
+
+    if (selectedIncidentMarker && trafficMap) {
+        trafficMap.removeLayer(selectedIncidentMarker);
+    }
+
+    selectedIncidentMarker = null;
+    window.selectedIncidentCoordinates = null;
+}
+
+/* ==========================================
+   REFRESH MAP
+========================================== */
+
 function refreshTrafficMap() {
-    if (auroraMap) {
-        auroraMap.invalidateSize();
+
+    if (trafficMap) {
+        trafficMap.invalidateSize();
+        trafficMap.setView(KARNATAKA_CENTER, 7);
     }
 }
 
-// Start map after page loads
-document.addEventListener("DOMContentLoaded", function () {
-    initializeTrafficMap();
-});
-          
+/* ==========================================
+   START MAP
+========================================== */
+
+document.addEventListener(
+    "DOMContentLoaded",
+    initializeTrafficMap
+);
