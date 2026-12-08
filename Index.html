@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Traffic & Road Incident Detection</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<header>
+    <h1>🚦 Smart Traffic System</h1>
+    <p>Smart Traffic Management & Road Incident Detection</p>
+</header>
+
+<nav>
+    <a href="#home">Home</a>
+    <a href="#dashboard">Dashboard</a>
+    <a href="#incidents">Incidents</a>
+    <a href="#about">About</a>
+</nav>
+
+<main>
+    <section id="home" class="hero">
+        <h2>Welcome to Smart Traffic Management</h2>
+        <p>Monitor traffic, identify road incidents and improve road safety.</p>
+        <a class="btn" href="#dashboard">Explore Dashboard</a>
+    </section>
+
+    <section id="dashboard">
+        <h2>Traffic Dashboard</h2>
+
+        <div class="cards">
+            <div class="card">
+                <h3>🚗 Traffic Status</h3>
+                <p id="trafficStatus">Moderate</p>
+            </div>
+
+            <div class="card">
+                <h3>🚨 Total Incidents</h3>
+                <p id="incidentCount">0</p>
+            </div>
+
+            <div class="card">
+                <h3>🚑 Emergency Alerts</h3>
+                <p id="alertCount">0</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="incidents">
+        <h2>Report a Road Incident</h2>
+
+        <form id="incidentForm">
+            <input type="text" id="location"
+                placeholder="Enter incident location" required>
+
+            <select id="incidentType" required>
+                <option value="">Select Incident Type</option>
+                <option value="Accident">Road Accident</option>
+                <option value="Traffic Jam">Traffic Jam</option>
+                <option value="Road Damage">Road Damage</option>
+                <option value="Other">Other</option>
+            </select>
+
+            <textarea id="description"
+                placeholder="Describe the incident" required></textarea>
+
+            <button type="submit">Submit Incident</button>
+        </form>
+
+        <div id="incidentList"></div>
+    </section>
+
+    <section id="about">
+        <h2>About Our Project</h2>
+        <p>
+            This project aims to improve road safety and traffic
+            management through a smart digital monitoring system.
+            It provides traffic information, incident reporting
+            and emergency alert management.
+        </p>
+    </section>
+</main>
+
+<footer>
+    <p>Smart Traffic & Road Incident Detection System © 2026</p>
+</footer>
+
+<script src="js/app.js"></script>
+</body>
+</html>
