@@ -1,7 +1,7 @@
 
 const express = require("express");
 const cors = require("cors");
-const mysql = require("mysql2/promise");
+const { Pool } = require("pg");
 require("dotenv").config();
 
 const app = express();
@@ -9,64 +9,59 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// MySQL connection
-const db = mysql.createPool({
-    host: process.env.DB_HOST,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME,
-    waitForConnections: true,
-    connectionLimit: 10
+const db = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: {
+        rejectUnauthorized: false
+    },
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000
 });
 
-// Home API
+// Test database connection
+db.query("SELECT NOW()")
+    .then(() => {
+        console.log("Neon PostgreSQL connected successfully");
+    })
+    .catch((error) => {
+        console.error("Database connection failed:", error.message);
+    });
+
+// Home route
 app.get("/", (req, res) => {
     res.json({
-        message: "Smart Traffic and Road Incident Detection API",
+        project: "Smart Traffic and Road Incident Detection System",
         status: "Running"
     });
 });
 
-// Health check API
+// Database health check
 app.get("/api/health", async (req, res) => {
     try {
-        await db.query("SELECT 1");
+        const result = await db.query("SELECT NOW()");
 
         res.json({
             status: "OK",
             server: "Connected",
-            database: "Connected"
+            database: "Connected",
+            time: result.rows[0].now
         });
-
     } catch (error) {
-        console.error("Database error:", error.message);
+        console.error(error.message);
 
         res.status(503).json({
             status: "Error",
-            server: "Running",
             database: "Disconnected"
         });
     }
 });
 
-// Get all incidents
-app.get("/api/incidents", async (req, res) => {
-    try {
-        const [rows] = await db.query(
-            "SELECT * FROM incidents ORDER BY created_at DESC"
-        );
+// Incident API
+const incidentRoutes = require("./routes/incidents");
+app.use("/api/incidents", incidentRoutes(db));
 
-        res.json(rows);
-
-    } catch (error) {
-        console.error(error.message);
-        res.status(500).json({
-            message: "Unable to retrieve incidents"
-        });
-    }
-});
-
-// Server startup
+// Start server
 const PORT = process.env.PORT || 3000;
 
 app.listen(PORT, () => {
