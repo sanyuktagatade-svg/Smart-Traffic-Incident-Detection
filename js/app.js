@@ -1,122 +1,111 @@
-
 const API_BASE_URL =
     "https://smart-traffic-incident-detection-3.onrender.com";
 
-// Load incidents from the backend
 async function loadIncidents() {
+    const incidentList = document.getElementById("incidentList");
+
     try {
         const response = await fetch(
             `${API_BASE_URL}/api/incidents`
         );
 
         if (!response.ok) {
-            throw new Error("Could not load incidents");
+            throw new Error("Failed to load incidents");
         }
 
         const incidents = await response.json();
 
-        displayIncidents(incidents);
+        if (incidentList) {
+            incidentList.innerHTML = "";
+
+            if (incidents.length === 0) {
+                incidentList.textContent = "No incidents reported yet.";
+            }
+
+            incidents.forEach(incident => {
+                const card = document.createElement("div");
+                card.className = "incident-card";
+
+                const title = document.createElement("h3");
+                title.textContent = incident.incident_type;
+
+                const location = document.createElement("p");
+                location.textContent = "Location: " + incident.location;
+
+                const severity = document.createElement("p");
+                severity.textContent = "Severity: " + incident.severity;
+
+                const status = document.createElement("p");
+                status.textContent = "Status: " + incident.status;
+
+                const description = document.createElement("p");
+                description.textContent =
+                    "Description: " + (incident.description || "None");
+
+                card.append(
+                    title,
+                    location,
+                    description,
+                    severity,
+                    status
+                );
+
+                incidentList.appendChild(card);
+            });
+        }
+
         updateDashboard(incidents);
 
     } catch (error) {
-        console.error("Incident loading error:", error);
+        console.error("Loading error:", error);
+
+        if (incidentList) {
+            incidentList.textContent =
+                "Unable to load incidents. Please try again.";
+        }
     }
 }
 
-// Display incidents on the website
-function displayIncidents(incidents) {
-    const incidentList =
-        document.getElementById("incidentList");
-
-    if (!incidentList) return;
-
-    incidentList.innerHTML = "";
-
-    if (incidents.length === 0) {
-        incidentList.innerHTML =
-            "<p>No incidents reported yet.</p>";
-        return;
-    }
-
-    incidents.forEach((incident) => {
-        const item = document.createElement("div");
-        item.className = "incident-card";
-
-        const heading = document.createElement("h3");
-        heading.textContent = incident.incident_type;
-
-        const location = document.createElement("p");
-        location.textContent = "Location: " + incident.location;
-
-        const description = document.createElement("p");
-        description.textContent =
-            "Description: " + (incident.description || "Not provided");
-
-        const severity = document.createElement("p");
-        severity.textContent = "Severity: " + incident.severity;
-
-        const status = document.createElement("p");
-        status.textContent = "Status: " + incident.status;
-
-        item.append(heading, location, description, severity, status);
-        incidentList.appendChild(item);
-    });
-}
-
-// Update dashboard counters
 function updateDashboard(incidents) {
-    const incidentCount =
-        document.getElementById("incidentCount");
+    const count = document.getElementById("incidentCount");
+    const alerts = document.getElementById("alertCount");
 
-    const alertCount =
-        document.getElementById("alertCount");
-
-    if (incidentCount) {
-        incidentCount.textContent = incidents.length;
+    if (count) {
+        count.textContent = incidents.length;
     }
 
-    if (alertCount) {
-        alertCount.textContent = incidents.filter(
+    if (alerts) {
+        alerts.textContent = incidents.filter(
             incident => incident.incident_type === "Accident"
         ).length;
     }
 }
 
-// Submit a new incident
 async function reportIncident(event) {
     event.preventDefault();
 
     const form = event.target;
 
-    const locationInput =
-        form.querySelector('[name="location"]') ||
-        document.getElementById("location");
+    const location = document.getElementById("location").value.trim();
+    const incidentType =
+        document.getElementById("incidentType").value;
+    const description =
+        document.getElementById("description").value.trim();
 
-    const typeInput =
-        form.querySelector('[name="incident_type"]') ||
-        document.getElementById("incidentType");
-
-    const descriptionInput =
-        form.querySelector('[name="description"]') ||
-        document.getElementById("description");
-
-    if (!locationInput || !typeInput) {
-        alert("Please check the incident form field IDs.");
+    if (!location || !incidentType) {
+        alert("Please enter location and incident type.");
         return;
     }
+
+    const coordinates = window.selectedIncidentCoordinates || {};
 
     const incidentData = {
-        location: locationInput.value.trim(),
-        incident_type: typeInput.value,
-        description: descriptionInput
-            ? descriptionInput.value.trim()
-            : ""
+        location: location,
+        incident_type: incidentType,
+        description: description,
+        latitude: coordinates.latitude ?? null,
+        longitude: coordinates.longitude ?? null
     };
-
-    if (!incidentData.location || !incidentData.incident_type) {
-        alert("Please enter the location and incident type.");
-        return;
-    }
 
     try {
         const response = await fetch(
@@ -133,26 +122,25 @@ async function reportIncident(event) {
         const result = await response.json();
 
         if (!response.ok) {
-            throw new Error(
-                result.error || "Failed to report incident"
-            );
+            throw new Error(result.error || "Incident submission failed");
         }
 
-        alert("Incident reported successfully!");
+        alert("Incident successfully saved to the database!");
 
         form.reset();
+
+        window.selectedIncidentCoordinates = null;
+
         await loadIncidents();
 
     } catch (error) {
-        console.error("Incident reporting error:", error);
+        console.error("Submission error:", error);
         alert(error.message);
     }
 }
 
-// Connect the incident form
 document.addEventListener("DOMContentLoaded", () => {
-    const form =
-        document.getElementById("incidentForm");
+    const form = document.getElementById("incidentForm");
 
     if (form) {
         form.addEventListener("submit", reportIncident);
@@ -160,4 +148,3 @@ document.addEventListener("DOMContentLoaded", () => {
 
     loadIncidents();
 });
-          
