@@ -1,223 +1,211 @@
-
-// Incident Management API
-// backend/routes/incidents.js
-
+   
 const express = require("express");
 
-module.exports = function (db) {
+module.exports = (db) => {
     const router = express.Router();
 
-    // GET: Retrieve all incidents
+    // Get all incidents
     router.get("/", async (req, res) => {
         try {
-            const [rows] = await db.query(
-                `SELECT * FROM incidents
-                 ORDER BY created_at DESC`
+            const result = await db.query(
+                "SELECT * FROM incidents ORDER BY created_at DESC"
             );
 
-            res.json({
-                success: true,
-                incidents: rows
-            });
-
+            res.json(result.rows);
         } catch (error) {
-            console.error(error);
+            console.error(error.message);
             res.status(500).json({
-                success: false,
-                message: "Failed to retrieve incidents"
+                error: "Failed to fetch incidents"
             });
         }
     });
 
-    // POST: Submit a new incident
+    // Report a new incident
     router.post("/", async (req, res) => {
+        const {
+            location,
+            incident_type,
+            description,
+            latitude,
+            longitude
+        } = req.body;
+
+        const allowedTypes = [
+            "Accident",
+            "Traffic Jam",
+            "Road Damage",
+            "Other"
+        ];
+
+        const severityMap = {
+            "Accident": "Critical",
+            "Traffic Jam": "Medium",
+            "Road Damage": "High",
+            "Other": "Low"
+        };
+
+        if (!location || !incident_type) {
+            return res.status(400).json({
+                error: "Location and incident type are required"
+            });
+        }
+
+        if (!allowedTypes.includes(incident_type)) {
+            return res.status(400).json({
+                error: "Invalid incident type"
+            });
+        }
+
+        const validCoordinate = (value, min, max) =>
+            value === undefined ||
+            value === null ||
+            (value !== "" && Number.isFinite(Number(value)) &&
+             Number(value) >= min && Number(value) <= max);
+
+        if (
+            !validCoordinate(latitude, -90, 90) ||
+            !validCoordinate(longitude, -180, 180)
+        ) {
+            return res.status(400).json({
+                error: "Invalid latitude or longitude"
+            });
+        }
+
+        const client = await db.connect();
+
         try {
-            const {
-                location,
-                incident_type,
-                description,
-                severity,
-                latitude,
-                longitude
-            } = req.body;
+            await client.query("BEGIN");
 
-            if (!location || !incident_type) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Location and incident type are required"
-                });
-            }
-
-            const allowedTypes = [
-                "Accident",
-                "Traffic Jam",
-                "Road Damage",
-                "Other"
-            ];
-
-            if (!allowedTypes.includes(incident_type)) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid incident type"
-                });
-            }
-
-            const allowedSeverities = [
-                "Low", "Medium", "High", "Critical"
-            ];
-
-            const finalSeverity =
-                severity || (
-                    incident_type === "Accident" ? "Critical" :
-                    incident_type === "Road Damage" ? "High" :
-                    incident_type === "Traffic Jam" ? "Medium" : "Low"
-                );
-
-            if (!allowedSeverities.includes(finalSeverity)) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid severity"
-                });
-            }
-
-            const lat = latitude == null ? null : Number(latitude);
-            const lng = longitude == null ? null : Number(longitude);
-
-            if (
-                (lat !== null && (!Number.isFinite(lat) || lat < -90 || lat > 90)) ||
-                (lng !== null && (!Number.isFinite(lng) || lng < -180 || lng > 180))
-            ) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid coordinates"
-                });
-            }
-
-            const [result] = await db.query(
+            const result = await client.query(
                 `INSERT INTO incidents
                 (location, latitude, longitude, incident_type,
-                 description, severity)
-                VALUES (?, ?, ?, ?, ?, ?)`,
+                 description, severity, status)
+                VALUES ($1, $2, $3, $4, $5, $6, $7)
+                RETURNING *`,
                 [
                     location,
-                    lat,
-                    lng,
+                    latitude || null,
+                    longitude || null,
                     incident_type,
                     description || "",
-                    finalSeverity
+                    severityMap[incident_type],
+                    "Pending"
                 ]
             );
 
-            // Create an alert for accident reports
+            const incident = result.rows[0];
+
             if (incident_type === "Accident") {
-                await db.query(
+                await client.query(
                     `INSERT INTO emergency_alerts
                     (incident_id, alert_message)
-                    VALUES (?, ?)`,
+                    VALUES ($1, $2)`,
                     [
-                        result.insertId,
-                        "Road accident reported at " + location
+                        incident.id,
+                        `Accident reported at ${location}`
                     ]
                 );
             }
 
+            await client.query("COMMIT");
+
             res.status(201).json({
-                success: true,
                 message: "Incident reported successfully",
-                incidentId: result.insertId
+                incident
             });
 
         } catch (error) {
-            console.error(error);
+            await client.query("ROLLBACK");
+            console.error(error.message);
+
             res.status(500).json({
-                success: false,
-                message: "Failed to submit incident"
+                error: "Failed to report incident"
             });
+        } finally {
+            client.release();
         }
     });
 
-    // PATCH: Update incident status
+    // Update incident status
     router.patch("/:id/status", async (req, res) => {
+        const { id } = req.params;
+        const { status } = req.body;
+
+        const allowedStatuses = [
+            "Pending",
+            "In Progress",
+            "Resolved"
+        ];
+
+        if (!/^\d+$/.test(id) || !allowedStatuses.includes(status)) {
+            return res.status(400).json({
+                error: "Invalid incident ID or status"
+            });
+        }
+
         try {
-            const { status } = req.body;
-            const id = Number(req.params.id);
-
-            const allowedStatuses = [
-                "Pending", "In Progress", "Resolved"
-            ];
-
-            if (!Number.isInteger(id) || id <= 0 ||
-                !allowedStatuses.includes(status)) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid incident ID or status"
-                });
-            }
-
-            const [result] = await db.query(
-                "UPDATE incidents SET status = ? WHERE id = ?",
+            const result = await db.query(
+                `UPDATE incidents
+                 SET status = $1
+                 WHERE id = $2
+                 RETURNING *`,
                 [status, id]
             );
 
-            if (result.affectedRows === 0) {
+            if (result.rowCount === 0) {
                 return res.status(404).json({
-                    success: false,
-                    message: "Incident not found"
+                    error: "Incident not found"
                 });
             }
 
             res.json({
-                success: true,
-                message: "Incident status updated"
+                message: "Incident status updated",
+                incident: result.rows[0]
             });
 
         } catch (error) {
-            console.error(error);
+            console.error(error.message);
+
             res.status(500).json({
-                success: false,
-                message: "Failed to update incident"
+                error: "Failed to update incident"
             });
         }
     });
 
-    // DELETE: Remove an incident
+    // Delete incident
     router.delete("/:id", async (req, res) => {
+        const { id } = req.params;
+
+        if (!/^\d+$/.test(id)) {
+            return res.status(400).json({
+                error: "Invalid incident ID"
+            });
+        }
+
         try {
-            const id = Number(req.params.id);
-
-            if (!Number.isInteger(id) || id <= 0) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Invalid incident ID"
-                });
-            }
-
-            const [result] = await db.query(
-                "DELETE FROM incidents WHERE id = ?",
+            const result = await db.query(
+                "DELETE FROM incidents WHERE id = $1 RETURNING id",
                 [id]
             );
 
-            if (result.affectedRows === 0) {
+            if (result.rowCount === 0) {
                 return res.status(404).json({
-                    success: false,
-                    message: "Incident not found"
+                    error: "Incident not found"
                 });
             }
 
             res.json({
-                success: true,
                 message: "Incident deleted successfully"
             });
 
         } catch (error) {
-            console.error(error);
+            console.error(error.message);
+
             res.status(500).json({
-                success: false,
-                message: "Failed to delete incident"
+                error: "Failed to delete incident"
             });
         }
     });
 
     return router;
 };
-      
