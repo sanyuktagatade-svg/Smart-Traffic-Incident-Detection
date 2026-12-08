@@ -3,90 +3,342 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Traffic & Road Incident Detection</title>
+
+    <title>Smart Traffic and Road Incident Detection</title>
+
     <link rel="stylesheet" href="css/style.css">
+
+    <link
+        rel="stylesheet"
+        href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f7fb;
+            color: #222;
+        }
+
+        header {
+            background: #14213d;
+            color: white;
+            padding: 20px 5%;
+        }
+
+        header h1 {
+            margin: 0;
+        }
+
+        nav {
+            margin-top: 15px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        nav a {
+            color: white;
+            text-decoration: none;
+        }
+
+        .hero {
+            background: linear-gradient(135deg, #14213d, #1769aa);
+            color: white;
+            padding: 65px 20px;
+            text-align: center;
+        }
+
+        .hero h2 {
+            font-size: 32px;
+        }
+
+        .container {
+            max-width: 1150px;
+            margin: auto;
+            padding: 30px 20px;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+        }
+
+        .dashboard-card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+
+        .dashboard-card h3 {
+            color: #555;
+        }
+
+        .dashboard-card p {
+            font-size: 30px;
+            font-weight: bold;
+            color: #1769aa;
+        }
+
+        .section {
+            background: white;
+            margin-top: 30px;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.06);
+        }
+
+        #map {
+            height: 450px;
+            width: 100%;
+            border-radius: 10px;
+            z-index: 1;
+        }
+
+        form {
+            display: grid;
+            gap: 15px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+
+        textarea {
+            min-height: 100px;
+        }
+
+        button {
+            background: #1769aa;
+            color: white;
+            padding: 13px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #104d80;
+        }
+
+        .incident-card {
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            background: #fff;
+        }
+
+        footer {
+            background: #14213d;
+            color: white;
+            padding: 25px;
+            text-align: center;
+            margin-top: 40px;
+        }
+
+        @media (max-width: 600px) {
+            .hero h2 {
+                font-size: 24px;
+            }
+
+            #map {
+                height: 350px;
+            }
+        }
+    </style>
 </head>
+
 <body>
 
 <header>
-    <h1>🚦 Smart Traffic System</h1>
-    <p>Smart Traffic Management & Road Incident Detection</p>
+    <h1>Smart Traffic System</h1>
+
+    <nav>
+        <a href="#home">Home</a>
+        <a href="#dashboard">Dashboard</a>
+        <a href="#map-section">Traffic Map</a>
+        <a href="#report">Report Incident</a>
+        <a href="#incidents">Incidents</a>
+        <a href="login.html">Login</a>
+    </nav>
 </header>
 
-<nav>
-    <a href="#home">Home</a>
-    <a href="#dashboard">Dashboard</a>
-    <a href="#incidents">Incidents</a>
-    <a href="#about">About</a>
-</nav>
-
 <main>
-    <section id="home" class="hero">
-        <h2>Welcome to Smart Traffic Management</h2>
-        <p>Monitor traffic, identify road incidents and improve road safety.</p>
-        <a class="btn" href="#dashboard">Explore Dashboard</a>
+
+    <!-- HOME -->
+    <section class="hero" id="home">
+        <h2>Smart Traffic and Road Incident Detection System</h2>
+
+        <p>
+            Monitor traffic conditions, report road incidents
+            and support safer transportation.
+        </p>
+
+        <a href="#report">
+            <button type="button">Report an Incident</button>
+        </a>
     </section>
 
-    <section id="dashboard">
+    <!-- DASHBOARD -->
+    <section class="container" id="dashboard">
+
         <h2>Traffic Dashboard</h2>
 
-        <div class="cards">
-            <div class="card">
-                <h3>🚗 Traffic Status</h3>
-                <p id="trafficStatus">Moderate</p>
+        <div class="dashboard">
+
+            <div class="dashboard-card">
+                <h3>Traffic Status</h3>
+                <p id="trafficStatus">Monitoring</p>
             </div>
 
-            <div class="card">
-                <h3>🚨 Total Incidents</h3>
+            <div class="dashboard-card">
+                <h3>Total Incidents</h3>
                 <p id="incidentCount">0</p>
             </div>
 
-            <div class="card">
-                <h3>🚑 Emergency Alerts</h3>
+            <div class="dashboard-card">
+                <h3>Accident Alerts</h3>
                 <p id="alertCount">0</p>
             </div>
+
         </div>
+
     </section>
 
-    <section id="incidents">
-        <h2>Report a Road Incident</h2>
+    <!-- TRAFFIC MAP -->
+    <section class="container" id="map-section">
 
-        <form id="incidentForm">
-            <input type="text" id="location"
-                placeholder="Enter incident location" required>
+        <div class="section">
 
-            <select id="incidentType" required>
-                <option value="">Select Incident Type</option>
-                <option value="Accident">Road Accident</option>
-                <option value="Traffic Jam">Traffic Jam</option>
-                <option value="Road Damage">Road Damage</option>
-                <option value="Other">Other</option>
-            </select>
+            <h2>Karnataka Traffic Map</h2>
 
-            <textarea id="description"
-                placeholder="Describe the incident" required></textarea>
+            <p>
+                Explore the demonstration traffic locations
+                and select a map location for incident reporting.
+            </p>
 
-            <button type="submit">Submit Incident</button>
-        </form>
+            <div id="map"></div>
 
-        <div id="incidentList"></div>
+        </div>
+
     </section>
 
-    <section id="about">
-        <h2>About Our Project</h2>
-        <p>
-            This project aims to improve road safety and traffic
-            management through a smart digital monitoring system.
-            It provides traffic information, incident reporting
-            and emergency alert management.
-        </p>
+    <!-- INCIDENT REPORT -->
+    <section class="container" id="report">
+
+        <div class="section">
+
+            <h2>Report a Road Incident</h2>
+
+            <p>Enter the incident details below.</p>
+
+            <form id="incidentForm">
+
+                <label for="location">Incident Location</label>
+
+                <input
+                    type="text"
+                    id="location"
+                    name="location"
+                    placeholder="Enter location"
+                    required
+                >
+
+                <label for="incidentType">Incident Type</label>
+
+                <select
+                    id="incidentType"
+                    name="incident_type"
+                    required
+                >
+                    <option value="">Select incident type</option>
+                    <option value="Accident">Accident</option>
+                    <option value="Traffic Jam">Traffic Jam</option>
+                    <option value="Road Damage">Road Damage</option>
+                    <option value="Other">Other</option>
+                </select>
+
+                <label for="description">Description</label>
+
+                <textarea
+                    id="description"
+                    name="description"
+                    placeholder="Describe the incident"
+                ></textarea>
+
+                <button type="submit">
+                    Submit Incident Report
+                </button>
+
+            </form>
+
+        </div>
+
     </section>
+
+    <!-- INCIDENT LIST -->
+    <section class="container" id="incidents">
+
+        <div class="section">
+
+            <h2>Reported Incidents</h2>
+
+            <div id="incidentList">
+                <p>Loading incidents...</p>
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- ABOUT -->
+    <section class="container">
+
+        <div class="section">
+
+            <h2>About the Project</h2>
+
+            <p>
+                The Smart Traffic and Road Incident Detection System
+                is designed to provide a centralized platform for
+                monitoring traffic information and reporting road
+                incidents.
+            </p>
+
+            <p>
+                The application uses HTML, CSS, JavaScript,
+                Node.js, Express.js and PostgreSQL.
+            </p>
+
+        </div>
+
+    </section>
+
 </main>
 
 <footer>
-    <p>Smart Traffic & Road Incident Detection System © 2026</p>
+    <p>
+        Smart Traffic and Road Incident Detection System
+    </p>
+    <p>Developed as an academic project.</p>
 </footer>
 
+<!-- JavaScript -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script src="js/map.js"></script>
 <script src="js/app.js"></script>
+
 </body>
 </html>
